@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowLeft, AudioLines, ChevronRight, CircleHelp, ExternalLink, Heart, KeyRound, MessageSquareText, Monitor, Palette, type LucideIcon } from 'lucide-react';
 import { cloudNames, errorText, openKeyPage } from '../lib/brain';
@@ -10,27 +11,25 @@ import { GemmaStep, KeyStep, SETUP_CSS, useGemma } from './PhoneSetup';
 import { UpdateRow, type UpdateState } from './PhoneUpdate';
 
 /**
- * Settings on the phone, laid out like Android's own: a short menu with the current value under
- * each name, every topic on its own page, and "About and help" last. The PC keeps its drawer.
+ * Cài đặt Ultron VN trên điện thoại (tương thích 100% kiểu dữ liệu Settings gốc).
  */
 export type SettingsPage = 'menu' | 'ai' | 'gemma' | 'other' | 'pc' | 'voice' | 'talk' | 'look' | 'support' | 'about' | 'help' | 'notes';
 const PARENT: Partial<Record<SettingsPage, SettingsPage>> = { gemma: 'ai', other: 'ai', help: 'about', notes: 'about' };
-/** Where "back" goes; null closes Settings. */
 export const pageBefore = (page: SettingsPage): SettingsPage | null => (page === 'menu' ? null : PARENT[page] ?? 'menu');
 
 const TITLES: Record<SettingsPage, string> = {
-  menu: 'Settings',
-  ai: 'AI and keys',
-  gemma: 'Gemma on this phone',
-  other: 'Another AI',
-  pc: 'Your PC',
-  voice: 'Voice and language',
-  talk: 'Conversation',
-  look: 'Look and theme',
-  support: 'Support Ultron',
-  about: 'About and help',
-  help: 'What you can say',
-  notes: 'What’s new',
+  menu: 'Cài đặt',
+  ai: 'AI và API key',
+  gemma: 'Gemma trên máy',
+  other: 'AI khác',
+  pc: 'PC của bạn',
+  voice: 'Giọng nói & ngôn ngữ',
+  talk: 'Hội thoại',
+  look: 'Giao diện & màu sắc',
+  support: 'Ủng hộ Ultron',
+  about: 'Thông tin & trợ giúp',
+  help: 'Bạn có thể nói gì',
+  notes: 'Có gì mới',
 };
 const LANGS: Record<Settings['lang'], string> = {
   'en-IN': 'English (India)',
@@ -43,22 +42,22 @@ const LANGS: Record<Settings['lang'], string> = {
 };
 type LookId = Settings['orb'] | 'humanoid';
 const LOOKS: [LookId, string, string][] = [
-  ['neural', 'Neural orb', 'The red orb that reacts to everything. Ultron’s own'],
-  ['classic', 'Web orb', 'A glowing web. Lighter, for older phones'],
-  ['humanoid', 'Humanoid', 'The hologram, full screen'],
+  ['neural', 'Lõi 3D Hologram', 'Quả cầu lưới 3D đỏ→xanh cyan kèm đồng hồ số'],
+  ['classic', 'Lưới Web', 'Nhẹ hơn cho máy yếu'],
+  ['humanoid', 'Humanoid', 'Người máy hologram toàn màn hình'],
 ];
 const lookOf = (s: Settings): LookId => (s.look === 'humanoid' ? 'humanoid' : s.orb);
 const HELP: [title: string, text: string, say?: string][] = [
-  ['Talk to it', 'Tap the orb and speak, or type below.', 'What’s the weather in Pune?'],
-  ['Quick commands', 'Alarms, timers, music, volume, calls and opening apps work at once, without an AI key.', 'Set a timer for 10 minutes'],
-  ['Show it something', 'Tap the camera, point it at a menu, a plant or a page, and ask.', 'Translate this'],
-  ['Let it use your apps', 'Tap the crosshair and say the task. Pilot asks before it posts, sends, buys or deletes, and STOP ends it.', 'Open the calculator and work out 5 plus 4'],
-  ['Memory', 'It keeps what you tell it on this phone.', 'Remember that I park on level 3'],
-  ['Change the look', 'Tap the figure at the top, or say it.', 'Humanoid mode'],
-  ['With your PC', 'When it’s linked, your PC gets the commands. Add “on my phone” to do them here.', 'Set an alarm for 7 on my phone'],
+  ['Trò chuyện', 'Chạm vào lõi 3D rồi nói, hoặc gõ ở thanh bên dưới.', 'Thời tiết hôm nay thế nào?'],
+  ['Lệnh nhanh', 'Báo thức, hẹn giờ, nhạc, âm lượng, mở app chạy ngay không cần API key.', 'Đặt hẹn giờ 10 phút'],
+  ['Nhìn qua camera', 'Bấm icon camera để hỏi về menu, đồ vật hoặc dịch chữ.', 'Dịch đoạn này giúp tôi'],
+  ['Pilot điều khiển máy', 'Bấm icon tâm ngắm và nói tác vụ. Luôn hỏi trước khi gửi/mua/xóa.', 'Mở máy tính tính 5 cộng 4'],
+  ['Ghi nhớ', 'Lưu ngay trên điện thoại.', 'Nhớ giúp tôi để xe ở tầng 3'],
+  ['Đổi kiểu hiển thị', 'Bấm biểu tượng người máy ở góc trên.', 'Humanoid mode'],
+  ['Kết nối PC', 'Khi nối PC, lệnh gửi về PC. Thêm “on my phone” để chạy tại máy.', 'Đặt báo thức 7 giờ trên điện thoại'],
 ];
 
-const WEB_HELP = ['Talk to it', 'Show it something']; // the rest needs the Android app
+const WEB_HELP = ['Trò chuyện', 'Nhìn qua camera'];
 
 type Props = {
   page: SettingsPage;
@@ -71,12 +70,12 @@ type Props = {
   pcVoices: readonly (readonly [id: string, name: string])[];
   phoneVoices: SpeechSynthesisVoice[];
   link: PhoneLink;
-  linked: boolean; // the PC answers right now
+  linked: boolean;
   onLink: (l: PhoneLink) => void;
   onSave: (l: PhoneLink) => void;
   onScan: () => void;
   onForget: () => void;
-  adhd: boolean | null; // null: kept on the PC, which isn't there
+  adhd: boolean | null;
   onAdhd: (on: boolean) => void;
   supporter: License | null;
   onKey: (key: string) => Promise<boolean>;
@@ -86,43 +85,43 @@ type Props = {
 
 export function PhoneSettings(p: Props) {
   const { page, onPage: go, settings: s, update, link } = p;
-  const web = onWebPhone(); // the PC has the AI and its keys
+  const web = onWebPhone();
   const gemma = useGemma();
   const title = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLElement>(null);
   useEffect(() => {
     if (body.current) body.current.scrollTop = 0;
-    title.current?.focus({ preventScroll: true }); // a screen reader says where you are
+    title.current?.focus({ preventScroll: true });
   }, [page]);
 
   const clouds = cloudNames(link);
   const version = p.updates.mine.split('-')[0];
   const found = p.updates.update?.version;
   const male = s.kokoroVoice[1] === 'm';
-  const voiceName = !p.linked || s.engine !== 'browser' ? (male ? 'Male' : 'Female') : 'Phone voice';
+  const voiceName = !p.linked || s.engine !== 'browser' ? (male ? 'Nam' : 'Nữ') : 'Giọng máy';
 
   return (
     <aside ref={body} className="jv-drawer ps" role="dialog" aria-modal="true" aria-labelledby="ps-title">
       <style>{SETUP_CSS + CSS}</style>
       <header className="ps-head">
-        <button className="ph-ico" onClick={() => go(pageBefore(page))} aria-label={page === 'menu' ? 'Close settings' : 'Back'}><ArrowLeft size={24} /></button>
+        <button className="ph-ico" onClick={() => go(pageBefore(page))} aria-label={page === 'menu' ? 'Đóng cài đặt' : 'Quay lại'}><ArrowLeft size={24} /></button>
         <h2 id="ps-title" ref={title} tabIndex={-1}>{TITLES[page]}</h2>
       </header>
       <div className="ps-page" key={page}>
         {page === 'menu' && (
           <>
             <Card>
-              {!web && <Row icon={KeyRound} name="AI and keys" now={clouds.join(', ') || (gemma?.state === 'ready' ? 'Gemma on this phone' : 'Add a free key')} onClick={() => go('ai')} />}
-              <Row icon={Monitor} name="Your PC" now={!web && link.standalone ? 'Not used' : p.linked ? 'Linked' : (web || link.address) && link.key ? 'Not answering' : 'Not linked yet'} onClick={() => go('pc')} />
+              {!web && <Row icon={KeyRound} name="AI và API key" now={clouds.join(', ') || (gemma?.state === 'ready' ? 'Gemma trên máy' : 'Thêm API key miễn phí')} onClick={() => go('ai')} />}
+              <Row icon={Monitor} name="PC của bạn" now={!web && link.standalone ? 'Không dùng' : p.linked ? 'Đã kết nối' : (web || link.address) && link.key ? 'Không phản hồi' : 'Chưa kết nối'} onClick={() => go('pc')} />
             </Card>
             <Card>
-              <Row icon={AudioLines} name="Voice and language" now={`${voiceName}, ${LANGS[s.lang]}`} onClick={() => go('voice')} />
-              <Row icon={MessageSquareText} name="Conversation" now={`${s.replyStyle === 'short' ? 'Short' : 'Detailed'} replies${s.callMe ? `, calls you ${s.callMe}` : ''}`} onClick={() => go('talk')} />
-              <Row icon={Palette} name="Look and theme" now={`${LOOKS.find(([l]) => l === lookOf(s))?.[1]}, ${p.accents[s.accent].label}`} onClick={() => go('look')} />
+              <Row icon={AudioLines} name="Giọng nói & ngôn ngữ" now={`${voiceName}, ${LANGS[s.lang]}`} onClick={() => go('voice')} />
+              <Row icon={MessageSquareText} name="Hội thoại" now={`Trả lời ${s.replyStyle === 'short' ? 'ngắn' : 'chi tiết'}${s.callMe ? `, gọi là ${s.callMe}` : ''}`} onClick={() => go('talk')} />
+              <Row icon={Palette} name="Giao diện & màu sắc" now={`${LOOKS.find(([l]) => l === lookOf(s))?.[1]}, ${p.accents[s.accent].label}`} onClick={() => go('look')} />
             </Card>
             <Card>
-              <Row icon={Heart} name="Support Ultron" now={p.supporter ? `Thank you, ${p.supporter.who}` : 'Ultron is free. Help keep it going'} onClick={() => go('support')} />
-              <Row icon={CircleHelp} name="About and help" now={web ? 'What you can say, privacy, source code' : found ? `Version ${found} is ready for you` : `Version ${version}`} dot={!!found} onClick={() => go('about')} />
+              <Row icon={Heart} name="Ủng hộ Ultron" now={p.supporter ? `Cảm ơn, ${p.supporter.who}` : 'Miễn phí mã nguồn mở'} onClick={() => go('support')} />
+              <Row icon={CircleHelp} name="Thông tin & trợ giúp" now={web ? 'Hướng dẫn, quyền riêng tư' : found ? `Có bản mới ${found}` : `Phiên bản ${version}`} dot={!!found} onClick={() => go('about')} />
             </Card>
           </>
         )}
@@ -131,8 +130,8 @@ export function PhoneSettings(p: Props) {
           <>
             <div className="pu ps-pu"><KeyStep link={link} onSave={p.onSave} /></div>
             <Card>
-              <Row name="Gemma on this phone" now={gemma?.state === 'ready' ? 'Ready, works without internet' : 'Private and free, no key. 2.5 GB'} onClick={() => go('gemma')} />
-              <Row name="Another AI" now={link.cloudKey ? 'Key added' : 'Any service with an OpenAI-style address'} onClick={() => go('other')} />
+              <Row name="Gemma trên máy" now={gemma?.state === 'ready' ? 'Sẵn sàng, chạy offline' : 'Riêng tư, miễn phí. 2.5 GB'} onClick={() => go('gemma')} />
+              <Row name="AI khác" now={link.cloudKey ? 'Đã thêm key' : 'Bất kỳ dịch vụ chuẩn OpenAI'} onClick={() => go('other')} />
             </Card>
           </>
         )}
@@ -148,10 +147,10 @@ export function PhoneSettings(p: Props) {
             )}
             {p.linked && (
               <label>
-                Your PC answers with
+                PC trả lời bằng
                 <select value={s.model} onChange={(e) => update({ model: e.target.value as Settings['model'] })}>
-                  <option value="ultron-free">Cloud first (fast, free)</option>
-                  <option value="qwen3.5:2b">Its own AI only (private, slower)</option>
+                  <option value="ultron-free">Ưu tiên Cloud (nhanh, miễn phí)</option>
+                  <option value="qwen3.5:2b">Model trên PC (riêng tư, chậm hơn)</option>
                 </select>
               </label>
             )}
@@ -161,64 +160,64 @@ export function PhoneSettings(p: Props) {
         {page === 'voice' && (
           <>
             <label>
-              Language you speak
+              Ngôn ngữ bạn nói
               <select value={s.lang} onChange={(e) => update({ lang: e.target.value as Settings['lang'] })}>
                 {(Object.keys(LANGS) as Settings['lang'][]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
               </select>
             </label>
             {p.linked && (
               <label>
-                Voice engine
+                Bộ đọc giọng nói
                 <select value={s.engine} onChange={(e) => update({ engine: e.target.value as Settings['engine'] })}>
-                  <option value="ultron">Ultron (deep, metallic)</option>
-                  <option value="browser">Phone voice (instant)</option>
-                  <option value="kokoro">Kokoro (your PC, about 3 s per sentence)</option>
+                  <option value="ultron">Ultron (trầm, kim loại)</option>
+                  <option value="browser">Giọng điện thoại (tức thì)</option>
+                  <option value="kokoro">Kokoro (trên PC)</option>
                 </select>
               </label>
             )}
             {!p.linked && !web ? (
-              <Pick name="Voice" now={male ? 'bm_george' : 'bf_emma'} from={[['bm_george', 'Male'], ['bf_emma', 'Female']]} onPick={(v) => update({ kokoroVoice: v })} />
+              <Pick name="Giọng" now={male ? 'bm_george' : 'bf_emma'} from={[['bm_george', 'Nam'], ['bf_emma', 'Nữ']]} onPick={(v) => update({ kokoroVoice: v })} />
             ) : s.engine === 'browser' ? (
               <label>
-                Voice
+                Giọng đọc (hỗ trợ Tiếng Việt & Anh)
                 <select value={s.browserVoice} onChange={(e) => update({ browserVoice: e.target.value })}>
-                  <option value="">Auto (best British voice)</option>
-                  {p.phoneVoices.filter((v) => /^en/i.test(v.lang)).map((v) => <option key={v.name} value={v.name}>{v.name} · {v.lang}</option>)}
+                  <option value="">Tự động</option>
+                  {p.phoneVoices.filter((v) => /^(vi|en)/i.test(v.lang)).map((v) => <option key={v.name} value={v.name}>{v.name} · {v.lang}</option>)}
                 </select>
               </label>
             ) : (
               <label>
-                Voice
+                Giọng đọc
                 <select value={s.kokoroVoice} onChange={(e) => update({ kokoroVoice: e.target.value })}>
                   {p.pcVoices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                 </select>
               </label>
             )}
             <label>
-              <span>Speaking speed <output>{s.rate.toFixed(2)}×</output></span>
+              <span>Tốc độ đọc <output>{s.rate.toFixed(2)}×</output></span>
               <input type="range" min="0.7" max="1.5" step="0.05" value={s.rate} onChange={(e) => update({ rate: Number(e.target.value) })} />
             </label>
             <Card>
-              <Switch name="Say “Ultron” to start" now="Follow-ups within 30 seconds don’t need it" on={s.wakeWord} onFlip={(on) => update({ wakeWord: on })} />
+              <Switch name="Gọi “Ultron” để bắt đầu" now="Câu tiếp theo trong 30 giây không cần gọi lại" on={s.wakeWord} onFlip={(on) => update({ wakeWord: on })} />
             </Card>
           </>
         )}
 
         {page === 'talk' && (
           <>
-            <Pick name="Replies" now={s.replyStyle} from={[['short', 'Short'], ['detailed', 'Detailed']]} onPick={(v) => update({ replyStyle: v })} />
+            <Pick name="Độ dài trả lời" now={s.replyStyle} from={[['short', 'Ngắn gọn'], ['detailed', 'Chi tiết']]} onPick={(v) => update({ replyStyle: v })} />
             <label>
-              Ultron calls you
-              <input value={s.callMe} onChange={(e) => update({ callMe: e.target.value })} placeholder="sir" />
+              Ultron gọi bạn là
+              <input value={s.callMe} onChange={(e) => update({ callMe: e.target.value })} placeholder="Huy" />
             </label>
             <label>
-              Who made it, when someone asks
-              <input value={s.creator} onChange={(e) => update({ creator: e.target.value })} placeholder="Your name" />
-              <small>Stays on this phone.</small>
+              Người tạo ra (khi có ai hỏi)
+              <input value={s.creator} onChange={(e) => update({ creator: e.target.value })} placeholder="Tên của bạn" />
+              <small>Chỉ lưu trên máy này.</small>
             </label>
             {p.adhd !== null && (
               <Card>
-                <Switch name="ADHD mode" now="Short answers, the next step first, one step at a time. Kept on your PC" on={p.adhd} onFlip={p.onAdhd} />
+                <Switch name="Chế độ ADHD" now="Trả lời ngắn, từng bước một (lưu trên PC)" on={p.adhd} onFlip={p.onAdhd} />
               </Card>
             )}
           </>
@@ -227,7 +226,7 @@ export function PhoneSettings(p: Props) {
         {page === 'look' && (
           <>
             <fieldset>
-              <legend>Your default look</legend>
+              <legend>Kiểu hiển thị mặc định</legend>
               <Card>
                 {LOOKS.filter(([l]) => !web || l !== 'humanoid').map(([l, name, about]) => (
                   <label key={l} className="ps-row">
@@ -237,9 +236,9 @@ export function PhoneSettings(p: Props) {
                 ))}
               </Card>
             </fieldset>
-            {!web && <p className="jv-hint">Ultron opens with this one. Say “humanoid mode” or “orb mode”, or tap the figure at the top, to change it for now.</p>}
+            {!web && <p className="jv-hint">Mở app sẽ dùng kiểu này. Bạn có thể bấm icon trên góc để đổi nhanh.</p>}
             <fieldset>
-              <legend>Colour <output>{p.accents[s.accent].label}</output></legend>
+              <legend>Màu nhấn <output>{p.accents[s.accent].label}</output></legend>
               <div className="jv-swatches">
                 {(Object.keys(p.accents) as Settings['accent'][]).map((k) => (
                   <button key={k} className={s.accent === k ? 'on' : ''} style={{ '--sw': p.accents[k].c } as CSSProperties} onClick={() => update({ accent: k })} aria-label={p.accents[k].label} aria-pressed={s.accent === k} />
@@ -255,12 +254,12 @@ export function PhoneSettings(p: Props) {
           <>
             {!web && <UpdateRow s={p.updates} />}
             <Card>
-              {!web && <Row name="What’s new" now="What changed in each version" onClick={() => go('notes')} />}
-              <Row name="What you can say" now="Examples for everything Ultron does" onClick={() => go('help')} />
+              {!web && <Row name="Có gì mới" now="Thay đổi ở từng phiên bản" onClick={() => go('notes')} />}
+              <Row name="Bạn có thể nói gì" now="Ví dụ các câu lệnh" onClick={() => go('help')} />
             </Card>
-            <Links from={[['problem', 'Report a problem', 'Opens GitHub. Never post your AI keys'], ['privacy', 'Privacy', 'What leaves your phone, and where it goes'], ['star', 'Source code', 'Open source, by Nitish and contributors']]} />
-            <h3>Credits</h3>
-            <Links from={[['instagram', 'Made by Nitish', '@mrashwathama on Instagram'], ...(web ? [] : [['credits', 'Open projects', 'What Pilot builds on'] as ['credits', string, string]])]} />
+            <Links from={[['problem', 'Báo lỗi', 'Mở GitHub. Đừng đăng API key'], ['privacy', 'Quyền riêng tư', 'Dữ liệu nào rời khỏi máy'], ['star', 'Mã nguồn', 'Open source, Nitish & cộng đồng']]} />
+            <h3>Ghi công</h3>
+            <Links from={[['instagram', 'Tác giả gốc: Nitish', '@mrashwathama trên Instagram'], ...(web ? [] : [['credits', 'Dự án mở', 'Công nghệ Pilot sử dụng'] as ['credits', string, string]])]} />
             <Reset onReset={p.onReset} />
           </>
         )}
@@ -279,11 +278,11 @@ export function PhoneSettings(p: Props) {
           <>
             {NOTES.map((n) => (
               <section key={n.version} aria-labelledby={`v${n.version}`}>
-                <h3 id={`v${n.version}`}>Version {n.version}{n.version === version && <small>You have this one</small>}</h3>
+                <h3 id={`v${n.version}`}>Phiên bản {n.version}{n.version === version && <small>Bạn đang dùng bản này</small>}</h3>
                 <Card><Changes notes={n} /></Card>
               </section>
             ))}
-            <Links from={[['releases', 'All versions', 'On GitHub']]} />
+            <Links from={[['releases', 'Tất cả phiên bản', 'Trên GitHub']]} />
           </>
         )}
       </div>
@@ -291,15 +290,14 @@ export function PhoneSettings(p: Props) {
   );
 }
 
-/** Once after an update: what the new version brings. */
 export function WhatsNew({ notes, onClose }: { notes: Notes; onClose: () => void }) {
   return (
     <div className="ph-scrim up-over" onClick={onClose}>
       <style>{CSS}</style>
       <section className="ph-sheet ps-new" role="dialog" aria-modal="true" aria-labelledby="ps-new" onClick={(e) => e.stopPropagation()}>
-        <h2 id="ps-new">What’s new in {notes.version}</h2>
-        <div className="ps-scroll" tabIndex={0} role="group" aria-label="Changes"><Changes notes={notes} /></div>
-        <button className="ph-start" autoFocus onClick={onClose}>Got it</button>
+        <h2 id="ps-new">Có gì mới ở bản {notes.version}</h2>
+        <div className="ps-scroll" tabIndex={0} role="group" aria-label="Thay đổi"><Changes notes={notes} /></div>
+        <button className="ph-start" autoFocus onClick={onClose}>Đã hiểu</button>
       </section>
     </div>
   );
@@ -327,7 +325,6 @@ function Switch({ name, now, on, onFlip }: { name: string; now: string; on: bool
   );
 }
 
-/** One of two: both are in sight, one tap. */
 function Pick<T extends string>({ name, now, from, onPick }: { name: string; now: T; from: [T, string][]; onPick: (v: T) => void }) {
   return (
     <div className="ps-pick">
@@ -356,15 +353,15 @@ function Reset({ onReset }: { onReset: () => void }) {
   if (step !== 'ask')
     return (
       <>
-        <button className="jv-reset" onClick={() => setStep('ask')}>Reset settings</button>
-        {step && <p className="jv-hint" role="status">Done. Everything is back to how it came.</p>}
+        <button className="jv-reset" onClick={() => setStep('ask')}>Đặt lại cài đặt</button>
+        {step && <p className="jv-hint" role="status">Xong. Các mục đã về mặc định.</p>}
       </>
     );
   return (
-    <div className="ps-ask" role="alertdialog" aria-label="Reset settings?">
-      <p>Voice, language, conversation, look and colour go back to how they came. Your AI keys, PC link and memory stay.</p>
-      <button className="jv-reset jv-go" onClick={() => (onReset(), setStep('done'))}>Yes, reset</button>
-      <button className="jv-reset" autoFocus onClick={() => setStep('')}>Cancel</button>
+    <div className="ps-ask" role="alertdialog" aria-label="Đặt lại cài đặt?">
+      <p>Giọng nói, ngôn ngữ, hội thoại và màu sắc sẽ về mặc định. API key, kết nối PC và bộ nhớ vẫn giữ nguyên.</p>
+      <button className="jv-reset jv-go" onClick={() => (onReset(), setStep('done'))}>Có, đặt lại</button>
+      <button className="jv-reset" autoFocus onClick={() => setStep('')}>Hủy</button>
     </div>
   );
 }
@@ -374,19 +371,19 @@ function Support({ supporter, onKey, onSupport }: { supporter: Props['supporter'
   const [bad, setBad] = useState(false);
   return (
     <>
-      <p className="jv-hint">Ultron is free and open source. A small tip pays for the time that goes into it.</p>
-      <button className="jv-reset jv-go" onClick={onSupport}>Support Ultron</button>
+      <p className="jv-hint">Ultron miễn phí và mã nguồn mở.</p>
+      <button className="jv-reset jv-go" onClick={onSupport}>Ủng hộ Ultron</button>
       {supporter ? (
-        <p className="jv-hint">Thank you, {supporter.who}. New features reach you first{supporter.exp < '2090' ? `, until ${supporter.exp}` : ''}.</p>
+        <p className="jv-hint">Cảm ơn, {supporter.who}.</p>
       ) : (
         <form onSubmit={(e) => (e.preventDefault(), void onKey(key).then((ok) => setBad(!ok)))}>
           <label>
             Supporter key
             <input value={key} onChange={(e) => (setKey(e.target.value), setBad(false))} placeholder="PRO1...." spellCheck={false} autoCapitalize="none" />
           </label>
-          <button className="jv-reset" disabled={!key.trim()}>Add key</button>
+          <button className="jv-reset" disabled={!key.trim()}>Thêm key</button>
           <p className="jv-hint" role="status">
-            {bad ? 'That key is not valid, or it has run out.' : 'Supporters get new features about six weeks before everyone else. Everything else stays free.'}
+            {bad ? 'Key không hợp lệ hoặc đã hết hạn.' : 'Mọi tính năng chính đều miễn phí.'}
           </p>
         </form>
       )}
@@ -396,37 +393,16 @@ function Support({ supporter, onKey, onSupport }: { supporter: Props['supporter'
 
 const CSS = `
 .jv-phone .jv-drawer.ps{position:fixed;inset:0;z-index:10;display:block;color-scheme:dark;padding-top:0;animation:ps-in .22s cubic-bezier(.2,.8,.2,1)}
-.ps-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;max-width:640px;margin:0 auto;padding:max(env(safe-area-inset-top),36px) 0 14px;background:#0d0404}
+.ps-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;max-width:640px;margin:0 auto;padding:max(env(safe-area-inset-top),36px) 0 14px;background:#060a14}
 .ps-head .ph-ico{flex:none;margin-left:-10px}
 .jv-phone .ps-head h2{flex:1;min-width:0;line-height:1.15;outline:none;overflow-wrap:anywhere}
 .ps-page{display:flex;flex-direction:column;gap:22px;max-width:640px;margin:0 auto;padding-top:6px;animation:ps-in .22s cubic-bezier(.2,.8,.2,1)}
 @keyframes ps-in{from{opacity:0;transform:translateX(24px)}}
-.ps-card{overflow:hidden;border:1px solid var(--edge);border-radius:24px;background:#1d0b0b}
+.ps-card{overflow:hidden;border:1px solid var(--edge);border-radius:22px;background:#0d1424}
 .ps-card>*+*{border-top:1px solid var(--edge)}
-.jv-phone .jv-drawer .ps-row{display:flex;flex-direction:row;align-items:center;gap:18px;width:100%;min-height:72px;padding:12px 18px;border-width:0;background:none;color:var(--text);text-align:left;font:400 16px/1.35 "Geist Variable",sans-serif}
+.jv-phone .jv-drawer .ps-row{display:flex;flex-direction:row;align-items:center;gap:18px;width:100%;min-height:70px;padding:12px 18px;border-width:0;background:none;color:var(--text);text-align:left;font:400 16px/1.35 "Geist Variable",sans-serif}
 .ps-card>.ps-row+.ps-row{border-top:1px solid var(--edge)!important}
 .ps-row:active{background:rgba(255,255,255,.07)}
 .ps-row:focus-visible{outline-offset:-3px}
-.ps-row>svg{flex:none;color:var(--muted)}.ps-row>svg:first-child{color:color-mix(in srgb,var(--acc) 62%,#fff)}
-.ps-row span{flex:1;min-width:0}.ps b,.ps-new b{font-weight:500}.ps-row b{display:block;font-size:17px}
-.ps small{display:block;margin-top:2px;font-size:14px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
-.ps small.on{color:var(--text)}.ps small.on::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--acc)}
-.ps legend output{float:none;margin-left:10px;font-size:15px;font-weight:400;color:var(--muted)}
-.ps-pick{display:flex;flex-direction:column;gap:8px;font-size:15px;color:var(--muted)}
-.ps-pick .ph-tabs button,.ps .pl-mode button{min-width:0;padding-inline:8px;overflow-wrap:anywhere}
-.ps input[type=radio]{flex:none;width:24px;height:24px;margin:0;accent-color:var(--acc)}
-.ps-text{padding:16px 18px;font-size:16px;line-height:1.45}.ps-text b{font-size:17px}
-.ps-text p{margin:4px 0 0;color:var(--muted);text-wrap:pretty}.ps-text q{display:block;margin-top:8px;color:var(--text)}
-.ps h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:0 0 10px;font:500 18px/1.3 "Geist Variable",sans-serif;color:var(--text)}
-.ps h3 small{margin:0}
-.ps form,.ps-ask{display:flex;flex-direction:column;gap:14px}.ps-ask p{margin:0;font-size:16px;line-height:1.45;color:var(--text)}
-.ps .jv-hint{margin:0}.ps .jv-reset{flex:none}
-.jv-phone .jv-drawer .pu.ps-pu{position:static;padding:0;overflow:visible;background:none}
-.jv-phone .ps-new{height:auto;max-height:86dvh;padding:28px 0 max(env(safe-area-inset-bottom),20px)}
-.ps-new h2{margin:0;padding:0 24px 8px;font:400 26px/1.2 "Geist Variable",sans-serif;letter-spacing:-.02em}
-.ps-scroll{flex:1;min-height:0;overflow-y:auto;padding:0 6px;margin-bottom:14px}.ps-scroll>*+*{border-top:1px solid var(--edge)}
-.ps-new .ph-start{flex:none}
-/* narrow phones, big text: the colours wrap */
-.jv-phone .ps .jv-swatches{flex-wrap:wrap;justify-content:flex-start;gap:12px}
-@media (prefers-reduced-motion:reduce){.jv-phone .jv-drawer.ps,.ps-page{animation:none}}
-`;
+.ps-row>svg{flex:none;color:var(--muted)}.ps-row>svg:first-child{color:#00e5ff}
+.ps-row
