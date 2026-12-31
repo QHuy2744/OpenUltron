@@ -1,4 +1,3 @@
-
 import { onBackButtonPress } from '@tauri-apps/api/app';
 import '@fontsource-variable/geist';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -512,4 +511,192 @@ export function PhoneHud(p: Parameters<typeof ChatBar>[0] & {
                   log.map((l, i) => <p key={i} className={`ph-msg ph-${l.role}`}>{l.text || '···'}</p>)
                 ) : (
                   <p className="ph-empty">Lịch sử trò chuyện với Ultron sẽ hiện ở đây.</p>
-   
+                ))}
+              {p.sheet === 'activity' && p.activity}
+              {p.sheet === 'pc' && p.pc}
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function PilotAbout({ state, onRun }: { state: PilotCard; onRun: (task: string) => void }) {
+  if (state === 'old') return <p>Pilot cần Android 11 trở lên.</p>;
+  if (state === 'off')
+    return (
+      <div className="ph-about">
+        <p>Để dùng Pilot, cấp quyền một lần: vào Cài đặt Trợ năng của Android → mở <b>Ultron Pilot</b> và bật lên, rồi quay lại đây.</p>
+        <p>Nếu đã bật mà vẫn báo lỗi: hãy tắt rồi bật lại.</p>
+        <p>Nếu bị làm mờ: vào Thông tin ứng dụng Ultron → dấu 3 chấm → chọn “Cho phép cài đặt bị hạn chế”.</p>
+      </div>
+    );
+  return (
+    <div className="ph-about">
+      <p>Pilot đọc chữ trên màn hình và thao tác giúp bạn. Luôn hỏi trước khi gửi, mua hoặc xóa; không bao giờ nhập mật khẩu và tránh app ngân hàng. Bấm STOP để dừng ngay.</p>
+      <Lessons onRun={onRun} />
+    </div>
+  );
+}
+
+export function PilotButton({ state, onStart }: { state: PilotCard; onStart: () => void }) {
+  if (state === 'old') return null;
+  return state === 'off' ? (
+    <button className="ph-start" onClick={() => void allowPilot()}>Mở cài đặt Android</button>
+  ) : (
+    <button className="ph-start" onClick={onStart}>Bật Pilot</button>
+  );
+}
+
+const CSS = `
+.jv-phone{--text:#f0f6ff;--muted:#9fb0c8;--glass:rgba(8,14,24,.72);--edge:rgba(255,255,255,.14);--warm:#ff5268;--holo:#ff2a3e;--holo-glow:rgba(255,42,62,.35);--spring:cubic-bezier(.2,.9,.25,1.15);
+  background:#020408;font-family:"Geist Variable",Roboto,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+.jv-phone .jv-splash .jv-brand{font:300 30px/1 "Geist Variable",sans-serif;letter-spacing:.34em;margin-right:-.34em}
+.jv-phone .jv-splash .jv-sub{font-family:"Geist Variable",sans-serif}
+.jv-phone button:active{opacity:.65}
+.jv-phone .jv-grid{display:none}
+.ph{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;
+  background:radial-gradient(circle at 50% 42%,#0b1020 0%,#03060c 58%,#010204 100%);
+  padding:max(env(safe-area-inset-top),36px) 0 max(env(safe-area-inset-bottom),20px);overflow:hidden}
+.ph.ph-cyan{--holo:#00e5ff;--holo-glow:rgba(0,229,255,.35);--warm:#38bdf8}
+.ph>*{position:relative}
+
+/* Scanlines & góc khung HUD giống màn hình sci-fi */
+.holo-scan{position:absolute!important;inset:0;pointer-events:none;z-index:0;opacity:.16;
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.04) 0px,rgba(255,255,255,.04) 1px,transparent 1px,transparent 3px)}
+.holo-corner{position:absolute!important;width:22px;height:22px;pointer-events:none;z-index:2;border-color:var(--holo);opacity:.55;transition:border-color .45s}
+.holo-corner.tl{top:max(env(safe-area-inset-top),34px);left:12px;border-top:2px solid;border-left:2px solid}
+.holo-corner.tr{top:max(env(safe-area-inset-top),34px);right:12px;border-top:2px solid;border-right:2px solid}
+.holo-corner.bl{bottom:max(env(safe-area-inset-bottom),16px);left:12px;border-bottom:2px solid;border-left:2px solid}
+.holo-corner.br{bottom:max(env(safe-area-inset-bottom),16px);right:12px;border-bottom:2px solid;border-right:2px solid}
+
+.ph-aura{position:absolute!important;inset:0;z-index:0;pointer-events:none;overflow:hidden;transition:opacity .6s;opacity:.5}
+.ph-aura::before{content:"";position:absolute;width:120vw;height:55vh;left:-10vw;top:18vh;border-radius:50%;
+  background:radial-gradient(closest-side,var(--holo-glow),transparent);transition:background .5s}
+
+.ph-top{display:flex;align-items:center;gap:6px;padding:6px 14px 4px 20px;z-index:3}
+.ph-id{flex:1;min-width:0}
+.ph-id b{display:block;font-weight:600;font-size:14px;letter-spacing:.28em;color:var(--text)}
+.ph-id span{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:11px;color:var(--muted);letter-spacing:.04em}
+.ph-id span::before{content:"";width:6px;height:6px;border-radius:50%;border:1.5px solid var(--muted)}
+.ph-id span.on::before{border-color:#4be08a;background:#4be08a;box-shadow:0 0 8px #4be08a}
+.ph-ico{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--text);transition:background .2s,opacity .12s}
+.ph-ico.on{background:var(--holo);color:#02060c}
+.ph-dot{position:relative}.ph-dot::after{content:"";position:absolute;top:9px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--holo);box-shadow:0 0 0 2px #020408}
+
+/* Đồng hồ số lớn trên đỉnh */
+.holo-clock{text-align:center;margin:2px 0 0;z-index:2;pointer-events:none}
+.holo-time{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:clamp(34px,10vw,52px);font-weight:700;letter-spacing:.12em;line-height:1.05;
+  color:#f8fbff;text-shadow:0 0 18px var(--holo-glow)}
+.holo-date{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;letter-spacing:.24em;color:var(--holo);opacity:.85;margin-top:2px;transition:color .45s}
+
+/* Telemetry mờ 2 bên */
+.holo-tel{position:absolute!important;top:24%;display:flex;flex-direction:column;gap:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:9px;letter-spacing:.14em;color:var(--holo);opacity:.5;pointer-events:none;z-index:2;transition:color .45s}
+.holo-tel.left{left:16px;text-align:left}
+.holo-tel.right{right:16px;text-align:right}
+
+/* Lõi 3D */
+.ph-core{align-self:center;flex:0 1 auto;position:relative;display:block;width:min(94vw,46dvh);aspect-ratio:1;min-height:0;margin:auto 0 0;padding:0;border:0;background:none;border-radius:50%;z-index:2}
+.holo-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.holo-orb-hidden{position:absolute;inset:0;opacity:0;pointer-events:none;overflow:hidden}
+.ph-core .jv-canvas{position:absolute;inset:0;width:100%;height:100%}
+.jv-look-humanoid .ph-core{opacity:1;flex:1 1 auto;height:0}
+.jv-look-humanoid .ph::after{content:"";position:absolute;inset:auto 0 0;height:52%;z-index:1;background:linear-gradient(transparent,rgba(2,4,8,.92) 62%);pointer-events:none}
+
+/* Phụ đề trắng sắc nét */
+.ph-say{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;padding:4px 22px 14px;margin-bottom:auto;text-align:center;z-index:3}
+.jv-look-humanoid .ph-say{margin-bottom:0}
+.ph-state{margin:0 0 6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;letter-spacing:.22em;color:var(--holo);transition:color .4s}
+.ph-head{margin:0;max-width:34ch;min-height:0;overflow-y:auto;overflow-wrap:anywhere;text-wrap:balance;font-weight:400;letter-spacing:-.01em;color:#ffffff;
+  text-shadow:0 2px 14px rgba(0,0,0,.95);scrollbar-width:none;animation:ph-up .4s var(--spring)}
+.ph-l{font-size:24px;line-height:1.28}.ph-m{font-size:19px;line-height:1.35}.ph-s{max-height:26dvh;font-size:16px;line-height:1.45;text-wrap:pretty}
+.ph-wait{background:linear-gradient(100deg,rgba(255,255,255,.55) 35%,#fff 50%,rgba(255,255,255,.55) 65%) 0/260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ph-shine 1.6s linear infinite}
+@keyframes ph-shine{from{background-position:130% 0}to{background-position:-30% 0}}
+@keyframes ph-up{from{opacity:0;transform:translateY(10px)}}
+.ph-note{margin:10px 0 0;padding:8px 14px;border-radius:14px;border:1px solid var(--edge);background:var(--glass);font-size:13px;line-height:1.4;color:var(--text)}
+
+.ph-core:has(~.ph-confirm){width:min(88vw,34dvh)}
+@media (max-height:700px){.ph-core:has(~.ph-confirm){width:22dvh}}
+.ph-confirm{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px 12px;z-index:3}
+.ph-confirm button{height:50px;border:1px solid var(--edge);border-radius:26px;background:var(--glass);color:var(--text);font:500 15px "Geist Variable",sans-serif}
+.ph-confirm .on{border:0;color:#02060c;background:var(--holo)}
+
+.ph-ideas{flex:none;display:flex;gap:8px;overflow-x:auto;padding:0 16px 12px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:16px;z-index:3}
+.ph-ideas button,.pv-asks button{flex:none;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 15px;border:1px solid var(--edge);border-radius:20px;background:var(--glass);color:var(--text);font:400 13px "Geist Variable",sans-serif;scroll-snap-align:start}
+
+.ph-dock{flex:none;display:flex;align-items:center;gap:4px;margin:0 14px 4px;padding:6px;border-radius:32px;background:var(--glass);backdrop-filter:blur(18px) saturate(1.4);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.15),inset 0 0 0 1px color-mix(in srgb,var(--holo) 38%,transparent),0 10px 32px rgba(0,0,0,.6);z-index:3}
+.ph-dock input{flex:1;min-width:0;height:48px;padding:0 8px;border:0;background:none;color:var(--text);font:400 16px "Geist Variable",sans-serif}
+.ph-dock input:focus-visible{outline:none!important}
+.ph-dock:focus-within{box-shadow:inset 0 0 0 1.5px var(--holo),0 10px 32px rgba(0,0,0,.6)}
+.ph-dock input::placeholder{color:var(--muted);opacity:1}
+.ph-go{flex:none;display:grid;place-items:center;width:50px;height:50px;padding:0;border:0;border-radius:50%;color:#fff;
+  background:linear-gradient(145deg,var(--holo),color-mix(in srgb,var(--holo) 60%,#000));box-shadow:0 0 16px var(--holo-glow);transition:border-radius .3s var(--spring),background .4s}
+.ph-dock-thinking .ph-go,.ph-dock-speaking .ph-go{border-radius:16px;color:#02060c}
+.ph-bars{display:flex;align-items:center;gap:4px;height:20px}
+.ph-bars i{width:3.5px;height:100%;border-radius:2px;background:#fff;transform:scaleY(.3);animation:ph-bar .75s ease-in-out infinite alternate}
+.ph-bars i:nth-child(2){animation-delay:-.5s}.ph-bars i:nth-child(3){animation-delay:-.2s}.ph-bars i:nth-child(4){animation-delay:-.7s}
+@keyframes ph-bar{to{transform:scaleY(1)}}
+
+/* Sheet & Drawer */
+.ph-scrim{position:absolute!important;inset:0;z-index:8;display:flex;align-items:flex-end;background:rgba(0,0,0,.68);animation:jv-fade .2s}
+.ph-sheet{display:flex;flex-direction:column;width:100%;height:78dvh;border-radius:28px 28px 0 0;background:#0a101b;border-top:1px solid var(--edge);animation:ph-rise .38s cubic-bezier(.2,.9,.25,1)}
+@keyframes ph-rise{from{transform:translateY(100%)}}
+.ph-sheet>header{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 8px 16px}
+.ph-tabs{display:flex;padding:4px;border-radius:26px;background:rgba(255,255,255,.07)}
+.ph-tabs button{min-height:42px;padding:0 15px;border:0;border-radius:22px;background:none;color:var(--muted);font:500 14px "Geist Variable",sans-serif;transition:background .2s,color .2s}
+.ph-tabs button[aria-selected=true],.ph-tabs button[aria-pressed=true]{background:var(--text);color:#040812}
+.ph-chats{flex:none;display:flex;align-items:center;gap:4px;padding:0 12px 8px 18px}
+.ph-chats select{flex:1;min-width:0;height:44px;padding:0 12px;border:1px solid var(--edge);border-radius:14px;background:#0f1728;color:var(--text);font:400 15px "Geist Variable",sans-serif;text-overflow:ellipsis}
+.ph-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding:8px 18px max(env(safe-area-inset-bottom),24px)}
+.ph-msg{flex:none;margin:0;max-width:86%;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.ph-msg.ph-user{align-self:flex-end;padding:10px 15px;border-radius:20px 20px 6px 20px;background:color-mix(in srgb,var(--holo) 24%,#0d1524)}
+.ph-msg.ph-ultron{align-self:flex-start;padding:4px 0}
+.ph-msg.ph-system{align-self:center;text-align:center;font-size:13px;color:var(--muted)}
+.ph-about{display:flex;flex-direction:column;gap:8px;width:100%}
+.ph-give{display:flex;gap:8px;padding:0 16px}
+.ph-give button{flex:1;height:44px;border:1px solid var(--edge);border-radius:22px;background:var(--glass);color:var(--text);font:500 14px "Geist Variable",sans-serif}
+.ph-start{flex:none;height:52px;margin:0 16px;border:0;border-radius:26px;background:var(--text);color:#040812;font:600 16px "Geist Variable",sans-serif}
+.ph-lessons{padding:0 16px}.ph-lessons h3{margin:6px 0;font:500 16px "Geist Variable",sans-serif}
+.ph-lessons summary{min-height:46px;display:flex;align-items:center;font-size:15px;overflow-wrap:anywhere}.ph-lessons summary::after{content:"+";margin-left:auto;padding-left:12px;font-size:20px;color:var(--muted)}.ph-lessons details[open]>summary::after{content:"–"}
+.ph-lessons ol{list-style:decimal;margin:0 0 12px;padding-left:22px;font-size:14px;line-height:1.6;color:var(--muted)}.ph-lessons .ph-give{padding:0 0 12px}.ph-lessons .ph-give button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.ph-empty{margin:auto;max-width:28ch;text-align:center;font-size:15px;line-height:1.5;color:var(--muted)}
+.ph-body .jv-feed{max-height:none;gap:14px}
+.ph-body .jv-feed b,.ph-body .jv-feed time,.ph-body .jv-meter span,.ph-body .jv-meter b,.ph-body dt{font-family:"Geist Variable",sans-serif;font-size:14px;letter-spacing:0;text-transform:none}
+.ph-body .jv-feed b{color:var(--text)}.ph-body .jv-feed span{font-size:14px}
+.ph-body .jv-meters{grid-template-columns:1fr;gap:16px}
+.ph-body dl{display:grid;grid-template-columns:auto 1fr;gap:10px;margin:10px 0 0;font-size:15px}
+.ph-body dt{color:var(--muted)}.ph-body dd{margin:0;text-align:right;overflow-wrap:anywhere}
+
+.ph-seeing .ph-core,.ph-seeing .ph-aura,.ph-seeing .ph-top,.ph-seeing .holo-scan,.ph-seeing .holo-corner,.ph-seeing .holo-tel,.ph-seeing .holo-clock{display:none}
+.ph-seeing{pointer-events:none;justify-content:flex-end;background:none}.ph-seeing>*{pointer-events:auto}
+.ph-seeing .ph-say{margin:0 14px 72px;padding:14px 18px;border-radius:22px;background:rgba(4,8,16,.8);text-align:left;align-items:flex-start}
+.ph-seeing .ph-head{max-width:none;font-size:17px;line-height:1.4;max-height:28dvh;text-wrap:pretty}
+.ph-seeing .ph-note{margin:0;padding:0;background:none}
+
+.jv-phone .jv-drawer{width:100%;border:0;background:#060a14;gap:20px;padding:max(env(safe-area-inset-top),36px) 20px max(env(safe-area-inset-bottom),28px)}
+.jv-phone .jv-drawer h2{font:400 26px/1 "Geist Variable",sans-serif;letter-spacing:-.02em;text-transform:none;color:var(--text)}
+.jv-phone .jv-drawer label,.jv-phone .jv-drawer fieldset{font-size:15px}
+.jv-phone .jv-drawer legend{font-size:17px;font-weight:500;color:var(--text);margin-bottom:10px}
+.jv-phone .jv-drawer select,.jv-phone .jv-drawer label>input:not([type]),.jv-phone .jv-drawer label>input[type=password]{width:100%;min-width:0;height:50px;padding:0 14px;border:1px solid var(--edge);border-radius:14px;background:#0f1728;color:var(--text);font:400 15px "Geist Variable",sans-serif}
+.jv-phone .jv-drawer .jv-icon{width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.08)}
+.jv-phone .jv-drawer .jv-reset{height:50px;border-radius:25px;border-color:var(--edge);color:var(--text);font:500 15px "Geist Variable",sans-serif}
+.jv-phone .pl-mode button{flex:1}
+.jv-phone [role=switch]{appearance:none;flex:none;position:relative;width:54px;height:30px;margin:0;border-radius:15px;background:rgba(255,255,255,.16);transition:background .2s}
+.jv-phone [role=switch]::before{content:"";position:absolute;inset:-8px}
+.jv-phone [role=switch]::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:var(--text);transition:transform .2s}
+.jv-phone [role=switch]:checked{background:var(--acc)}.jv-phone [role=switch]:checked::after{transform:translateX(24px)}
+.jv-phone .jv-drawer .jv-go{display:flex;align-items:center;justify-content:center;gap:10px}
+.jv-phone .jv-drawer details{display:flex;flex-direction:column;gap:14px;border-top:1px solid var(--edge)}
+.jv-phone .jv-drawer details>*{margin-bottom:14px}.jv-phone .jv-drawer details .jv-reset{width:100%}
+.jv-phone .jv-drawer summary{min-height:46px;display:flex;align-items:center;margin:0;color:var(--text)}
+.jv-phone .jv-drawer summary::after{content:"+";margin-left:auto;font-size:22px;font-weight:300;color:var(--muted)}.jv-phone .jv-drawer details[open]>summary::after{content:"–"}
+.jv-phone .jv-drawer .jv-hint{font-size:14px;line-height:1.45}
+.jv-phone .jv-swatches{justify-content:space-between;gap:4px}
+.ph-ideas::-webkit-scrollbar,.ph-head::-webkit-scrollbar,.pv-asks::-webkit-scrollbar{display:none}
+@media (max-height:640px){.ph-ideas,.holo-tel{display:none}.ph-l{font-size:20px}}
+@media (orientation:landscape) and (max-height:520px){.ph-core{width:min(38vw,44dvh)}.ph-ideas{display:none}.ph-l{font-size:20px}}
+@media (prefers-reduced-motion:reduce){.ph *,.ph *::before,.ph *::after{animation:none!important}.ph-wait{background:none;color:var(--text)}}
+`;
